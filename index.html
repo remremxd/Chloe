@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Can You Save 15?</title>
+
+<style>
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #fce4ec;
+  color: rgb(175, 53, 171);
+  overflow: hidden;
+  text-align: center;
+}
+
+.shake {
+  animation: shake 0.3s;
+}
+
+@keyframes shake {
+  0% { transform: translateX(0); }
+  25% { transform: translateX(-8px); }
+  50% { transform: translateX(8px); }
+  75% { transform: translateX(-8px); }
+  100% { transform: translateX(0); }
+}
+
+#intro, #winScreen, #loseScreen {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  background: #fce4ec;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  z-index: 10;
+}
+
+button {
+  padding: 15px 25px;
+  font-size: 18px;
+  border-radius: 8px;
+  border: none;
+  margin-top: 15px;
+}
+
+#game {
+  display: none;
+}
+
+#hud {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 20px;
+  font-size: 20px;
+}
+
+#player {
+  position: absolute;
+  bottom: 20px;
+  width: 60px;
+  height: 60px;
+}
+
+.block {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+}
+
+#controls {
+  position: absolute;
+  bottom: 10px;
+  width: 100%;
+  display: flex;
+}
+
+.controlBtn {
+  width: 50%;
+  padding: 25px;
+  font-size: 20px;
+  background: rgba(255,255,255,0.2);
+  color: white;
+  border: none;
+}
+</style>
+</head>
+
+<body>
+
+<div id="intro">
+  <h1>Can you help Alex saving 15 hearts for Chloe?(please)</h1>
+  <p>Collect the falling hearts for Chloe :D</p>
+  <button onclick="startGame()">Start</button>
+</div>
+
+<div id="winScreen" style="display:none;">
+  <h1>🎉 Congratulations! Alex is now really happy and will
+    give his heart to Chloe 🎉</h1>
+  <p>Thank you!
+    (I love you) </p>
+  <button onclick="restartGame()">Restart</button>
+</div>
+
+<div id="loseScreen" style="display:none;">
+  <h1>💀Aw :((( you died</h1>
+  <p>Can we try again??? pleaaaaaaaaaaaaase </p>
+  <button onclick="restartGame()">Restart</button>
+</div>
+
+<div id="game">
+  <div id="hud">
+    <div id="score">Score: 0</div>
+    <div id="lives">❤️❤️❤️</div>
+  </div>
+
+  <img id="player" src="player.png">
+</div>
+
+<audio id="bgMusic" src="bg-music.mp3" loop></audio>
+<audio id="winSound" src="win-sound.mp3"></audio>
+<audio id="winMusic" src="win-music.mp3"></audio>
+<audio id="loseSound" src="lose-sound.mp3"></audio>
+
+<script>
+let score, lives, playerX, playing;
+let gameInterval, blockInterval;
+
+const player = document.getElementById("player");
+const scoreText = document.getElementById("score");
+const livesText = document.getElementById("lives");
+
+function startGame() {
+  score = 0;
+  lives = 3;
+  playing = true;
+  updateHUD();
+
+  document.getElementById("intro").style.display = "none";
+  document.getElementById("winScreen").style.display = "none";
+  document.getElementById("loseScreen").style.display = "none";
+  document.getElementById("game").style.display = "block";
+
+  document.querySelectorAll(".block").forEach(b => b.remove());
+
+  playerX = window.innerWidth / 2 - 30;
+  player.style.left = playerX + "px";
+
+  document.getElementById("bgMusic").currentTime = 0;
+  document.getElementById("bgMusic").play();
+
+  gameInterval = setInterval(updateBlocks, 20);
+  blockInterval = setInterval(createBlock, 800);
+}
+
+function restartGame() {
+  startGame();
+}
+
+function updateHUD() {
+  scoreText.innerText = "Score: " + score;
+  livesText.innerText = "❤️".repeat(lives);
+}
+
+let touchStartX = null;
+
+const gameArea = document.getElementById("game");
+
+gameArea.addEventListener("touchstart", (e) => {
+  touchStartX = e.touches[0].clientX;
+});
+
+gameArea.addEventListener("touchmove", (e) => {
+  if (!touchStartX) return;
+
+  let touchX = e.touches[0].clientX;
+  let deltaX = touchX - touchStartX;
+
+  // Move player proportionally
+  playerX += deltaX;
+  if (playerX < 0) playerX = 0;
+  if (playerX > window.innerWidth - 60) playerX = window.innerWidth - 60;
+  player.style.left = playerX + "px";
+
+  touchStartX = touchX; // Update for next move
+});
+
+gameArea.addEventListener("touchend", () => {
+  touchStartX = null;
+});
+
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft") moveLeft();
+  if (e.key === "ArrowRight") moveRight();
+});
+
+function createBlock() {
+  if (!playing) return;
+
+  const block = document.createElement("img");
+  block.src = "block.png";
+  block.className = "block";
+  block.style.left = Math.random() * (window.innerWidth - 40) + "px";
+  block.style.top = "-40px";
+  document.body.appendChild(block);
+}
+
+function updateBlocks() {
+  document.querySelectorAll(".block").forEach(block => {
+    block.style.top = block.offsetTop + 4 + "px";
+
+    // Collision
+    if (
+      block.offsetTop > window.innerHeight - 120 &&
+      block.offsetLeft < playerX + 60 &&
+      block.offsetLeft + 40 > playerX
+    ) {
+      block.remove();
+      score++;
+      updateHUD();
+      if (score >= 15) winGame();
+    }
+
+    // Missed
+    if (block.offsetTop > window.innerHeight) {
+      block.remove();
+      loseLife();
+    }
+  });
+}
+
+function loseLife() {
+  lives--;
+  updateHUD();
+  shakeScreen();
+
+  if (lives <= 0) loseGame();
+}
+
+function shakeScreen() {
+  document.body.classList.add("shake");
+  setTimeout(() => document.body.classList.remove("shake"), 300);
+}
+
+function winGame() {
+  endGame();
+  document.getElementById("winSound").play();
+  document.getElementById("winMusic").play();
+  document.getElementById("winScreen").style.display = "flex";
+}
+
+function loseGame() {
+  endGame();
+  document.getElementById("loseSound").play();
+  document.getElementById("loseScreen").style.display = "flex";
+}
+
+function endGame() {
+  playing = false;
+  clearInterval(gameInterval);
+  clearInterval(blockInterval);
+  document.getElementById("bgMusic").pause();
+}
+</script>
+
+</body>
+</html>
